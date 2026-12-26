@@ -1,0 +1,215 @@
+import { useEffect, useState } from 'react'
+import type { PointerEvent } from 'react'
+import { fetchSnowDepth } from '../lib/snow'
+
+type Data = { hourly: { time: string[]; temperature_2m: (number | null)[]; precipitation: (number | null)[]; wind_speed_10m: (number | null)[]; wind_direction_10m: (number | null)[] } }
+const cache = new Map<string, { data: Data; at: number }>()
+
+function weekday(time: string) {
+  return new Intl.DateTimeFormat('nb-NO', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${time.slice(0, 10)}T12:00:00Z`))
+}
+
+async function loadForecast(params: URLSearchParams, forecastDays: number, signal: AbortSignal): Promise<Data> {
+  const request = async (query: URLSearchParams) => {
+    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, { signal })
+    if (!response.ok) throw new Error('Weather request failed')
+    const result = await response.json() as Data
+    if (!result.hourly?.time || !result.hourly?.temperature_2m) throw new Error('Missing data')
+    return result
+  }
+  if (forecastDays === 3) return request(params)
+  const extendedParams = new URLSearchParams(params)
+  extendedParams.delete('models')
+  extendedParams.set('forecast_days', '8')
+  const [nordic, extended] = await Promise.all([
+    request(params),
+    request(extendedParams).catch(error => { if (signal.aborted) throw error; return null }),
+  ])
+  if (!extended) return nordic
+  const now = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(' ', 'T')
+  const nordicIndex = new Map(nordic.hourly.time.map((time, i) => [time, i]))
+  const fields = ['temperature_2m', 'precipitation', 'wind_speed_10m', 'wind_direction_10m'] as const
+  const hourly: Data['hourly'] = { time: extended.hourly.time, temperature_2m: [], precipitation: [], wind_speed_10m: [], wind_direction_10m: [] }
+  for (const field of fields) {
+    hourly[field] = extended.hourly.time.map((time, i) => {
+      const index = nordicIndex.get(time)
+      const primary = index == null ? null : nordic.hourly[field]?.[index]
+      return primary != null && Number.isFinite(primary) ? primary : time > now ? extended.hourly[field]?.[i] ?? null : null
+    })
+  }
+  return { hourly }
+}
+
+export function WeatherView({ latitude, longitude, elevation }: { latitude: number; longitude: number; elevation: number | null }) {
+  const [data, setData] = useState<Data | null>(null)
+  const [error, setError] = useState('')
+  const [days, setDays] = useState(3)
+  const [forecastDays, setForecastDays] = useState(3)
+  const [selected, setSelected] = useState<number | null>(null)
+  const [snowDepth, setSnowDepth] = useState<number | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    const params = new URLSearchParams({ latitude: String(latitude), longitude: String(longitude), models: 'metno_nordic', hourly: 'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m', wind_speed_unit: 'ms', past_days: '7', forecast_days: '3', timezone: 'Europe/Oslo' })
+    if (elevation != null && Number.isFinite(elevation)) params.set('elevation', String(Math.round(elevation)))
+    const key = params.toString() + `&display_forecast=${forecastDays}`
+    setData(null); setError(''); setSelected(null)
+    const hit = cache.get(key)
+    if (hit && Date.now() - hit.at < 30 * 60 * 1000) setData(hit.data)
+    else loadForecast(params, forecastDays, controller.signal)
+      .then(result => { cache.set(key, { data: result, at: Date.now() }); setData(result) })
+      .catch(e => { if (e.name !== 'AbortError') setError('Could not load weather. Check your connection and try again.') })
+    return () => controller.abort()
+  }, [latitude, longitude, elevation, forecastDays])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setSnowDepth(null)
+    fetchSnowDepth({ latitude, longitude }, controller.signal)
+      .then(setSnowDepth)
+      .catch(() => { /* Snow depth is optional; the weather chart remains available. */ })
+    return () => controller.abort()
+  }, [latitude, longitude])
+
+  const controls = <div className="flex flex-wrap items-center gap-2 text-sm">
+    <span className="text-gray-400">Mode:</span>
+    {[
+      { label: 'Simple (3–3)', history: 3, forecast: 3 },
+      { label: 'Balanced (7–3)', history: 7, forecast: 3 },
+      { label: 'Full (7–7)', history: 7, forecast: 7 },
+    ].map(mode => <button key={mode.label} onClick={() => { setDays(mode.history); setForecastDays(mode.forecast); setSelected(null) }} aria-pressed={days === mode.history && forecastDays === mode.forecast} className={`rounded px-3 py-1 ${days === mode.history && forecastDays === mode.forecast ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-200'}`}>{mode.label}</button>)}
+  </div>
+  if (error) return <div className="space-y-3">{controls}<p role="alert" className="text-red-300 text-sm">{error}</p></div>
+  if (!data) return <div className="space-y-3">{controls}<p className="text-sm text-gray-400">Loading weather…</p></div>
+  // API timestamps are local to Oslo; compare them as local wall-clock strings.
+  const now = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(' ', 'T')
+  const nowIndex = data.hourly.time.findIndex(t => t > now)
+  const split = nowIndex < 0 ? data.hourly.time.length : nowIndex
+  const start = Math.max(0, split - days * 24)
+  // The API can return timestamps beyond the model's last temperature value.
+  let end = Math.min(data.hourly.time.length, data.hourly.temperature_2m.length, forecastDays === 7 ? split + 7 * 24 : data.hourly.time.length)
+  while (end > start && (data.hourly.temperature_2m[end - 1] == null || !Number.isFinite(data.hourly.temperature_2m[end - 1]))) end--
+  const values = data.hourly.temperature_2m.slice(start, end)
+  const times = data.hourly.time.slice(start, end)
+  const precipitation = data.hourly.precipitation?.slice(start, end) ?? []
+  const valid = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+  if (!valid.length) return <p className="text-sm">No temperature data available for this point.</p>
+  const past = values.slice(0, split - start)
+  const warmHours = past.filter(v => v != null && v > 0).length
+  const warmDays = new Set(times.slice(0, split - start).filter((_, i) => past[i] != null && past[i]! > 0).map(t => t.slice(0, 10))).size
+  const min = Math.min(0, ...valid) - 1
+  const max = Math.max(1, Math.max(...valid) + 1, -min * 0.6)
+  const x = (i: number) => 42 + i * 536 / Math.max(1, values.length - 1)
+  const y = (v: number) => 15 + (max - v) * 190 / (max - min)
+  const precipBase = y(0)
+  const precipHeight = precipBase - 15
+  const segments: string[] = []; let segment = ''
+  values.forEach((v, i) => { if (v == null || !Number.isFinite(v)) { if (segment) segments.push(segment); segment = '' } else segment += `${segment ? ' ' : ''}${x(i)},${y(v)}` })
+  if (segment) segments.push(segment)
+  const currentX = x(Math.max(0, Math.min(values.length - 1, split - start - 1)))
+  const selectedIndex = selected == null ? Math.max(0, Math.min(values.length - 1, split - start - 1)) : Math.min(selected, values.length - 1)
+  const selectedTime = times[selectedIndex] ?? ''
+  const selectedValue = values[selectedIndex]
+  const selectedPrecip = precipitation[selectedIndex]
+  const windSpeed = data.hourly.wind_speed_10m?.slice(start, end) ?? []
+  const windDirection = data.hourly.wind_direction_10m?.slice(start, end) ?? []
+  const selectedWind = windSpeed[selectedIndex]
+  const selectedDirection = windDirection[selectedIndex]
+  const windMax = Math.max(1, Math.ceil(Math.max(0, ...windSpeed.filter((v): v is number => v != null && Number.isFinite(v)))))
+  const windY = (speed: number) => 205 - speed / windMax * 190
+  const windSegments: string[] = []; let windSegment = ''
+  windSpeed.forEach((speed, i) => { if (speed == null || !Number.isFinite(speed) || speed < 0) { if (windSegment) windSegments.push(windSegment); windSegment = '' } else windSegment += `${windSegment ? ' ' : ''}${x(i)},${windY(speed)}` })
+  if (windSegment) windSegments.push(windSegment)
+  function precipType(temp: number | null | undefined) {
+    if (temp == null || !Number.isFinite(temp)) return { label: 'Ukjent type', color: '#9ca3af' }
+    if (temp < -1) return { label: 'Snø', color: '#f1f5f9' }
+    if (temp <= 1) return { label: 'Sludd', color: '#fb923c' }
+    return { label: 'Regn', color: '#38bdf8' }
+  }
+  const precipMax = Math.max(1, ...precipitation.filter((v): v is number => v != null && Number.isFinite(v)))
+  const boundary = split - start
+  function snowSum(from: number, to: number) {
+    if (from < 0 || to > times.length || from >= to) return '–'
+    let sum = 0
+    for (let i = from; i < to; i++) {
+      const amount = precipitation[i], temp = values[i]
+      if (amount == null || !Number.isFinite(amount) || (amount > 0 && (temp == null || !Number.isFinite(temp)))) return '–'
+      if (amount > 0 && temp != null && temp < -1) sum += amount
+    }
+    return sum.toFixed(1) + ' mm'
+  }
+  const tickCount = Math.min(days === 3 ? 9 : 8, times.length)
+  const ticks = Array.from({ length: tickCount }, (_, i) => Math.round(i * (times.length - 1) / Math.max(1, tickCount - 1)))
+  function selectAt(event: PointerEvent<SVGSVGElement>) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const svgX = (event.clientX - rect.left) * 590 / rect.width
+    setSelected(Math.max(0, Math.min(values.length - 1, Math.round((svgX - 42) / 536 * (values.length - 1)))))
+  }
+  return <div className="space-y-3 text-sm">
+    {controls}
+    {forecastDays === 7 && end - split < 7 * 24 && <p className="text-xs text-amber-300">Fullt 7-døgnsvarsel er ikke tilgjengelig akkurat nå.</p>}
+    {forecastDays === 7 && end - split >= 7 * 24 && <p className="text-xs text-gray-400">Langtidsvarsel supplerer MET Nordic med andre modeller.</p>}
+    <p><strong>{warmDays} calendar days</strong> with temperatures above 0°C · <strong>{warmHours} hours</strong> above 0°C in the last {days} days.</p>
+    <div className="rounded-lg bg-gray-700/50 px-3 py-2" aria-live="polite">
+      <span className="mr-2 text-yellow-400">━</span><strong>{selectedValue == null ? '–' : `${selectedValue.toFixed(1)} °C`}</strong>
+      <span className="ml-3 text-gray-200">{weekday(selectedTime)} · {selectedTime.slice(11, 16)}</span>
+      <span className="ml-3 inline-flex items-center gap-1 text-cyan-200" title="Pilen viser retningen vinden blåser mot">
+        <span aria-hidden="true" className="text-blue-400">━</span>
+        {selectedDirection != null && Number.isFinite(selectedDirection) && selectedWind != null && selectedWind > 0 && <span aria-hidden="true" className="inline-block text-lg leading-none" style={{ transform: `rotate(${selectedDirection + 180}deg)` }}>↑</span>}
+<span>Vind {selectedWind == null ? '–' : `${selectedWind.toFixed(1)} m/s`}</span>
+      </span>
+    </div>
+    <svg viewBox="0 0 590 285" className="w-full touch-none select-none" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={values.length - 1} aria-valuenow={selectedIndex} aria-valuetext={`${selectedTime.replace('T', ' ')}: ${selectedValue == null ? 'no data' : `${selectedValue} degrees`}`} aria-label={`Temperatur, nedbør og vind per time. Vindpilene peker i retningen vinden blåser. Dra for å velge tidspunkt.`}
+      onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setSelected(Math.max(0, Math.min(values.length - 1, selectedIndex + (event.key === 'ArrowLeft' ? -1 : 1)))) } }}
+      onPointerUp={() => setSelected(null)}
+      onPointerCancel={() => setSelected(null)}
+      onLostPointerCapture={() => setSelected(null)}
+      onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); selectAt(event) }}
+      onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) selectAt(event) }}>
+      {precipitation.map((amount, i) => amount != null && amount > 0 && Number.isFinite(amount) ? <rect key={i} x={x(i) - Math.max(1, 536 / values.length / 2)} y={precipBase - amount / precipMax * precipHeight} width={Math.max(2, 536 / values.length)} height={amount / precipMax * precipHeight} fill={precipType(values[i]).color} opacity="0.7"/> : null)}
+      <line x1="578" x2="578" y1="15" y2="205" stroke="#6b7280" opacity="0.7"/>
+      <text x="520" textAnchor="end" y="12" fill="#d1d5db" fontSize="11">Nedbør</text>
+      <text x="520" textAnchor="end" y="29" fill="#f3f4f6" fontSize="14">{precipMax.toFixed(1)}<tspan fontSize="10"> mm</tspan></text>
+      <text x="520" textAnchor="end" y={precipBase - 3} fill="#f3f4f6" fontSize="14">0</text>
+      <text x="575" textAnchor="end" y="12" fill="#93c5fd" fontSize="11">Vind</text>
+      <text x="575" textAnchor="end" y="29" fill="#60a5fa" fontSize="14">{windMax}<tspan fontSize="10"> m/s</tspan></text>
+      <text x="575" textAnchor="end" y="205" fill="#60a5fa" fontSize="14">0</text>
+      <line x1="42" x2="578" y1={y(0)} y2={y(0)} stroke="#9ca3af" strokeDasharray="4 4"/><text x="4" y={y(0) + 4} fill="#f3f4f6" fontSize="16">0°C</text>
+      <line x1={currentX} x2={currentX} y1="15" y2="205" stroke="#9ca3af" strokeDasharray="3 3"/>
+      {windSegments.map((points, i) => <polyline key={i} points={points} fill="none" stroke="#60a5fa" strokeWidth="3"/>)}
+      {segments.map((s, i) => <polyline key={i} points={s} fill="none" stroke="#facc15" strokeWidth="3"/>)}
+      <line x1={x(selectedIndex)} x2={x(selectedIndex)} y1="15" y2="205" stroke="#fff" strokeWidth="1.5"/>
+      {selectedWind != null && Number.isFinite(selectedWind) && selectedWind >= 0 && <circle cx={x(selectedIndex)} cy={windY(selectedWind)} r="4" fill="#fff" stroke="#60a5fa" strokeWidth="2"/>}
+      {selectedValue != null && <circle cx={x(selectedIndex)} cy={y(selectedValue)} r="4" fill="#fff" stroke="#eab308" strokeWidth="2"/>}
+      <text x={Math.min(currentX + 4, 465)} y="27" fill="#e5e7eb" fontSize="11">Now</text>
+      {ticks.map(index => <line key={index} x1={x(index)} x2={x(index)} y1="15" y2="205" stroke="#9ca3af" opacity="0.2"/>)}
+      <text x="3" y="226" fill="#a5f3fc" fontSize="11">Vind</text>
+      {ticks.map(index => {
+        const direction = windDirection[index]
+        const speed = windSpeed[index]
+        return direction != null && Number.isFinite(direction) && speed != null && speed > 0 ? <g key={index} transform={`translate(${x(index)} 222) rotate(${direction + 180})`}><path d="M 0 7 L 0 -7 M -4 -3 L 0 -7 L 4 -3" stroke="#a5f3fc" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></g> : null
+      })}
+      {ticks.map((index, i) => <g key={index}>
+        <line x1={x(index)} x2={x(index)} y1="205" y2="210" stroke="#9ca3af"/>
+        <text x={x(index)} y="252" textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'} fill="#e5e7eb" fontSize="11">{weekday(times[index]!).slice(0, 3)}</text>
+        <text x={x(index)} y="267" textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'} fill="#d1d5db" fontSize="10">{times[index]?.slice(11, 16)}</text>
+      </g>)}
+      <text x="4" y="15" fill="#f3f4f6" fontSize="16">{Math.round(max)}°</text><text x="4" y="205" fill="#f3f4f6" fontSize="16">{Math.round(min)}°</text>
+    </svg>
+
+    <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
+      <strong>Nedbør · <span style={{ color: selectedPrecip != null && selectedPrecip > 0 ? precipType(selectedValue).color : undefined }}>{selectedPrecip == null ? '–' : `${selectedPrecip.toFixed(1)} mm`}{selectedPrecip != null && selectedPrecip > 0 ? ` · ${precipType(selectedValue).label}` : ''}</span></strong>
+      <span className="text-gray-300"><span className="text-sky-400">■</span> Regn <span className="text-orange-400">■</span> Sludd <span className="text-slate-100">■</span> Snø</span>
+    </div>
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-indigo-200"><span>Snø siste {days === 7 ? '72 t' : '24 t'}: <strong className="text-slate-100">{snowSum(boundary - (days === 7 ? 72 : 24), boundary)}</strong></span><span>neste 24 t: <strong className="text-slate-100">{snowSum(boundary, boundary + 24)}</strong></span><span>Snødybde: <strong>{snowDepth == null ? '–' : `${snowDepth.toFixed(1)} cm`}</strong></span></div>
+    <div className="flex flex-wrap gap-2">
+      <a href={`https://www.yr.no/nb/værvarsel/daglig-tabell/${latitude},${longitude}`} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg border border-blue-500/40 bg-blue-500/15 px-4 py-2 font-semibold text-blue-300 hover:bg-blue-500/25">Yr ↗</a>
+      <a href={`https://www.meteoblue.com/en/weather/forecast/week/${latitude.toFixed(4)}N${longitude.toFixed(4)}E`} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg border border-blue-500/40 bg-blue-500/15 px-4 py-2 font-semibold text-blue-300 hover:bg-blue-500/25">Meteoblue ↗</a>
+    </div>
+  </div>
+}
+
+
+
+
+
+

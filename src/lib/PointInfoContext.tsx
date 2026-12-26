@@ -74,7 +74,7 @@ export function PointInfoProvider({ children }: { children: ReactNode }) {
         }
         const dist = result.distanceM
         const distStr = dist < 1000 ? `${dist} m` : `${(dist / 1000).toFixed(1)} km`
-        setPlaceName(`${result.name} (${result.type}, ${distStr})`)
+        setPlaceName(`${result.name} (${result.type}, ${distStr} unna)`)
       })
       .catch(() => {
         /* non-critical, ignore */
