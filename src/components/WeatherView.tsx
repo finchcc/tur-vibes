@@ -41,6 +41,7 @@ async function loadForecast(params: URLSearchParams, forecastDays: number, signa
 }
 
 export function WeatherView({ latitude, longitude, elevation }: { latitude: number; longitude: number; elevation: number | null }) {
+  const isMobile = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
   const [days, setDays] = useState(3)
@@ -202,8 +203,8 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
     </div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-indigo-200"><span>Snø siste {days === 7 ? '72 t' : '24 t'}: <strong className="text-slate-100">{snowSum(boundary - (days === 7 ? 72 : 24), boundary)}</strong></span><span>neste 24 t: <strong className="text-slate-100">{snowSum(boundary, boundary + 24)}</strong></span><span>Snødybde: <strong>{snowDepth == null ? '–' : `${snowDepth.toFixed(1)} cm`}</strong></span></div>
     <div className="flex flex-wrap gap-2">
-      <a href={`https://www.yr.no/nb/værvarsel/daglig-tabell/${latitude},${longitude}`} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg border border-blue-500/40 bg-blue-500/15 px-4 py-2 font-semibold text-blue-300 hover:bg-blue-500/25">Yr ↗</a>
-      <a href={`https://www.meteoblue.com/en/weather/forecast/week/${latitude.toFixed(4)}N${longitude.toFixed(4)}E`} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg border border-blue-500/40 bg-blue-500/15 px-4 py-2 font-semibold text-blue-300 hover:bg-blue-500/25">Meteoblue ↗</a>
+      <a href={`https://www.yr.no/nb/værvarsel/daglig-tabell/${latitude},${longitude}`} target={isMobile ? undefined : "_blank"} rel="noopener noreferrer" className="inline-flex rounded-lg border border-blue-500/40 bg-blue-500/15 px-4 py-2 font-semibold text-blue-300 hover:bg-blue-500/25">Yr ↗</a>
+      <a href={`https://www.meteoblue.com/en/weather/forecast/week/${latitude.toFixed(4)}N${longitude.toFixed(4)}E`} target={isMobile ? undefined : "_blank"} rel="noopener noreferrer" className="inline-flex rounded-lg border border-blue-500/40 bg-blue-500/15 px-4 py-2 font-semibold text-blue-300 hover:bg-blue-500/25">Meteoblue ↗</a>
     </div>
   </div>
 }
