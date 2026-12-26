@@ -116,15 +116,33 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   values.forEach((v, i) => { if (v == null || !Number.isFinite(v)) { if (segment) segments.push(segment); segment = '' } else segment += `${segment ? ' ' : ''}${x(i)},${y(v)}` })
   if (segment) segments.push(segment)
   const currentX = x(Math.max(0, Math.min(values.length - 1, split - start - 1)))
-  const selectedIndex = selected == null ? Math.max(0, Math.min(values.length - 1, split - start - 1)) : Math.min(selected, values.length - 1)
-  const selectedTime = times[selectedIndex] ?? ''
-  const selectedValue = values[selectedIndex]
-  const selectedPrecip = precipitation[selectedIndex]
+  const maxStep = Math.max(0, (values.length - 1) * 2)
+  const nowStep = Math.max(0, Math.min(values.length - 1, split - start - 1)) * 2
+  const selectedStep = selected == null ? nowStep : Math.min(selected, maxStep)
+  const selectedIndex = selectedStep / 2
+  const hourIndex = Math.floor(selectedIndex)
+  const isHalfHour = selectedStep % 2 === 1
+  const baseTime = times[hourIndex] ?? ''
+  const selectedTime = isHalfHour ? baseTime.slice(0, 14) + '30' : baseTime
+  // The source is hourly; interpolate values, but retain the preceding-hour precipitation sum.
+  function atSelectedHour(series: (number | null)[], circular = false): number | null {
+    const first = series[hourIndex]
+    if (first == null || !Number.isFinite(first)) return null
+    if (!isHalfHour) return first
+    const second = series[hourIndex + 1]
+    if (second == null || !Number.isFinite(second)) return null
+    if (circular) return (first + ((second - first + 540) % 360 - 180) / 2 + 360) % 360
+    return (first + second) / 2
+  }
+  const selectedValue = atSelectedHour(values)
+  const selectedPrecip = precipitation[Math.ceil(selectedIndex)]
   const windSpeed = data.hourly.wind_speed_10m?.slice(start, end) ?? []
   const windDirection = data.hourly.wind_direction_10m?.slice(start, end) ?? []
-  const selectedWind = windSpeed[selectedIndex]
-  const selectedDirection = windDirection[selectedIndex]
-  const windMax = Math.max(1, Math.ceil(Math.max(0, ...windSpeed.filter((v): v is number => v != null && Number.isFinite(v)))))
+  const selectedWind = atSelectedHour(windSpeed)
+  const selectedDirection = atSelectedHour(windDirection, true)
+  const validWind = windSpeed.filter((v): v is number => v != null && Number.isFinite(v) && v >= 0)
+  const averageWind = validWind.length ? validWind.reduce((sum, speed) => sum + speed, 0) / validWind.length : null
+  const windMax = Math.max(1, Math.ceil(Math.max(0, ...validWind)))
   const windY = (speed: number) => 205 - speed / windMax * 190
   const windSegments: string[] = []; let windSegment = ''
   windSpeed.forEach((speed, i) => { if (speed == null || !Number.isFinite(speed) || speed < 0) { if (windSegment) windSegments.push(windSegment); windSegment = '' } else windSegment += `${windSegment ? ' ' : ''}${x(i)},${windY(speed)}` })
@@ -152,7 +170,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   function selectAt(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
     const svgX = (event.clientX - rect.left) * chartWidth / rect.width
-    setSelected(Math.max(0, Math.min(values.length - 1, Math.round((svgX - 42) / chartSpan * (values.length - 1)))))
+    setSelected(Math.max(0, Math.min(maxStep, Math.round((svgX - 42) / chartSpan * maxStep))))
   }
   return <div className="space-y-3 text-base">
     {controls}
@@ -168,8 +186,8 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
 <span>Vind {selectedWind == null ? '–' : `${selectedWind.toFixed(1)} m/s`}</span>
       </span>
     </div>
-    <svg viewBox={`0 0 ${chartWidth} 305`} className="w-full touch-none select-none" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={values.length - 1} aria-valuenow={selectedIndex} aria-valuetext={`${selectedTime.replace('T', ' ')}: ${selectedValue == null ? 'no data' : `${selectedValue} degrees`}`} aria-label={`Temperatur, nedbør og vind per time. Vindpilene peker i retningen vinden blåser. Dra for å velge tidspunkt.`}
-      onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setSelected(Math.max(0, Math.min(values.length - 1, selectedIndex + (event.key === 'ArrowLeft' ? -1 : 1)))) } }}
+    <svg viewBox={`0 0 ${chartWidth} 305`} className="w-full touch-none select-none" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={maxStep} aria-valuenow={selectedStep} aria-valuetext={`${selectedTime.replace('T', ' ')}: ${selectedValue == null ? 'no data' : `${selectedValue} degrees`}`} aria-label={`Temperatur, nedbør og vind per time. Vindpilene peker i retningen vinden blåser. Dra for å velge tidspunkt.`}
+      onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setSelected(Math.max(0, Math.min(maxStep, selectedStep + (event.key === 'ArrowLeft' ? -1 : 1)))) } }}
       onPointerUp={() => setSelected(null)}
       onPointerCancel={() => setSelected(null)}
       onLostPointerCapture={() => setSelected(null)}
@@ -185,6 +203,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
       <text x={chartEnd - 3} textAnchor="end" y="205" fill="#60a5fa" fontSize="20">0</text>
       <line x1="42" x2={chartEnd} y1={y(0)} y2={y(0)} stroke="#9ca3af" strokeDasharray="4 4"/><text x="4" y={y(0) + 4} fill="#f3f4f6" fontSize="20">0°C</text>
       <line x1={currentX} x2={currentX} y1="15" y2="205" stroke="#9ca3af" strokeDasharray="3 3"/>
+      {averageWind != null && <line x1="42" x2={chartEnd} y1={windY(averageWind)} y2={windY(averageWind)} stroke="#93c5fd" strokeWidth="1.5" strokeDasharray="7 5" opacity="0.9"/>}
       {windSegments.map((points, i) => <polyline key={i} points={points} fill="none" stroke="#60a5fa" strokeWidth="3"/>)}
       {segments.map((s, i) => <polyline key={i} points={s} fill="none" stroke="#facc15" strokeWidth="3"/>)}
       <line x1={x(selectedIndex)} x2={x(selectedIndex)} y1="15" y2="205" stroke="#fff" strokeWidth="1.5"/>
@@ -192,6 +211,10 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
       {selectedValue != null && <circle cx={x(selectedIndex)} cy={y(selectedValue)} r="4" fill="#fff" stroke="#eab308" strokeWidth="2"/>}
       <text x={Math.min(currentX + 4, chartEnd - 125)} y="33" fill="#e5e7eb" fontSize="18">Now</text>
       {ticks.map(index => <line key={index} x1={x(index)} x2={x(index)} y1="15" y2="205" stroke="#9ca3af" opacity="0.2"/>)}
+      {averageWind != null && <g pointerEvents="none">
+        <rect x={chartEnd - 85} y={Math.max(42, Math.min(184, windY(averageWind) - 20))} width="83" height="20" rx="4" fill="#111827" fillOpacity="0.85"/>
+        <text x={chartEnd - 6} y={Math.max(42, Math.min(184, windY(averageWind) - 20)) + 15} textAnchor="end" fill="#bfdbfe" fontSize="14">Snitt {averageWind.toFixed(1)}</text>
+      </g>}
       {selected != null && <g pointerEvents="none">
         <rect x={Math.max(42, Math.min(chartEnd - 70, x(selectedIndex) - 35))} y="179" width="70" height="26" rx="5" fill="#111827" stroke="#9ca3af"/>
         <text x={Math.max(77, Math.min(chartEnd - 35, x(selectedIndex)))} y="198" textAnchor="middle" fill="#fff" fontSize="18">{selectedTime.slice(11, 16)}</text>
