@@ -71,7 +71,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
     return () => controller.abort()
   }, [latitude, longitude])
 
-  const controls = <div className="flex flex-wrap items-center gap-2 text-sm">
+  const controls = <div className="flex flex-wrap items-center gap-2 text-base">
     <span className="text-gray-400">Mode:</span>
     {[
       { label: 'Simple (3–3)', history: 3, forecast: 3 },
@@ -138,17 +138,17 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
     }
     return sum.toFixed(1) + ' mm'
   }
-  const tickCount = Math.min(days === 3 ? 9 : 8, times.length)
+  const tickCount = Math.min(6, times.length)
   const ticks = Array.from({ length: tickCount }, (_, i) => Math.round(i * (times.length - 1) / Math.max(1, tickCount - 1)))
   function selectAt(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
     const svgX = (event.clientX - rect.left) * 590 / rect.width
     setSelected(Math.max(0, Math.min(values.length - 1, Math.round((svgX - 42) / 536 * (values.length - 1)))))
   }
-  return <div className="space-y-3 text-sm">
+  return <div className="space-y-3 text-base">
     {controls}
-    {forecastDays === 7 && end - split < 7 * 24 && <p className="text-xs text-amber-300">Fullt 7-døgnsvarsel er ikke tilgjengelig akkurat nå.</p>}
-    {forecastDays === 7 && end - split >= 7 * 24 && <p className="text-xs text-gray-400">Langtidsvarsel supplerer MET Nordic med andre modeller.</p>}
+    {forecastDays === 7 && end - split < 7 * 24 && <p className="text-sm text-amber-300">Fullt 7-døgnsvarsel er ikke tilgjengelig akkurat nå.</p>}
+    {forecastDays === 7 && end - split >= 7 * 24 && <p className="text-sm text-gray-400">Langtidsvarsel supplerer MET Nordic med andre modeller.</p>}
     <p><strong>{warmDays} calendar days</strong> with temperatures above 0°C · <strong>{warmHours} hours</strong> above 0°C in the last {days} days.</p>
     <div className="rounded-lg bg-gray-700/50 px-3 py-2" aria-live="polite">
       <span className="mr-2 text-yellow-400">━</span><strong>{selectedValue == null ? '–' : `${selectedValue.toFixed(1)} °C`}</strong>
@@ -159,7 +159,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
 <span>Vind {selectedWind == null ? '–' : `${selectedWind.toFixed(1)} m/s`}</span>
       </span>
     </div>
-    <svg viewBox="0 0 590 285" className="w-full touch-none select-none" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={values.length - 1} aria-valuenow={selectedIndex} aria-valuetext={`${selectedTime.replace('T', ' ')}: ${selectedValue == null ? 'no data' : `${selectedValue} degrees`}`} aria-label={`Temperatur, nedbør og vind per time. Vindpilene peker i retningen vinden blåser. Dra for å velge tidspunkt.`}
+    <svg viewBox="0 0 590 305" className="w-full touch-none select-none" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={values.length - 1} aria-valuenow={selectedIndex} aria-valuetext={`${selectedTime.replace('T', ' ')}: ${selectedValue == null ? 'no data' : `${selectedValue} degrees`}`} aria-label={`Temperatur, nedbør og vind per time. Vindpilene peker i retningen vinden blåser. Dra for å velge tidspunkt.`}
       onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setSelected(Math.max(0, Math.min(values.length - 1, selectedIndex + (event.key === 'ArrowLeft' ? -1 : 1)))) } }}
       onPointerUp={() => setSelected(null)}
       onPointerCancel={() => setSelected(null)}
@@ -168,22 +168,22 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
       onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) selectAt(event) }}>
       {precipitation.map((amount, i) => amount != null && amount > 0 && Number.isFinite(amount) ? <rect key={i} x={x(i) - Math.max(1, 536 / values.length / 2)} y={precipBase - amount / precipMax * precipHeight} width={Math.max(2, 536 / values.length)} height={amount / precipMax * precipHeight} fill={precipType(values[i]).color} opacity="0.7"/> : null)}
       <line x1="578" x2="578" y1="15" y2="205" stroke="#6b7280" opacity="0.7"/>
-      <text x="520" textAnchor="end" y="12" fill="#d1d5db" fontSize="11">Nedbør</text>
-      <text x="520" textAnchor="end" y="29" fill="#f3f4f6" fontSize="14">{precipMax.toFixed(1)}<tspan fontSize="10"> mm</tspan></text>
-      <text x="520" textAnchor="end" y={precipBase - 3} fill="#f3f4f6" fontSize="14">0</text>
-      <text x="575" textAnchor="end" y="12" fill="#93c5fd" fontSize="11">Vind</text>
-      <text x="575" textAnchor="end" y="29" fill="#60a5fa" fontSize="14">{windMax}<tspan fontSize="10"> m/s</tspan></text>
-      <text x="575" textAnchor="end" y="205" fill="#60a5fa" fontSize="14">0</text>
-      <line x1="42" x2="578" y1={y(0)} y2={y(0)} stroke="#9ca3af" strokeDasharray="4 4"/><text x="4" y={y(0) + 4} fill="#f3f4f6" fontSize="16">0°C</text>
+      <text x="505" textAnchor="end" y="18" fill="#d1d5db" fontSize="18">Nedbør</text>
+      <text x="505" textAnchor="end" y="39" fill="#f3f4f6" fontSize="20">{precipMax.toFixed(1)}<tspan fontSize="16"> mm</tspan></text>
+      <text x="505" textAnchor="end" y={precipBase - 3} fill="#f3f4f6" fontSize="20">0</text>
+      <text x="575" textAnchor="end" y="12" fill="#93c5fd" fontSize="18">Vind</text>
+      <text x="575" textAnchor="end" y="29" fill="#60a5fa" fontSize="20">{windMax}<tspan fontSize="16"> m/s</tspan></text>
+      <text x="575" textAnchor="end" y="205" fill="#60a5fa" fontSize="20">0</text>
+      <line x1="42" x2="578" y1={y(0)} y2={y(0)} stroke="#9ca3af" strokeDasharray="4 4"/><text x="4" y={y(0) + 4} fill="#f3f4f6" fontSize="20">0°C</text>
       <line x1={currentX} x2={currentX} y1="15" y2="205" stroke="#9ca3af" strokeDasharray="3 3"/>
       {windSegments.map((points, i) => <polyline key={i} points={points} fill="none" stroke="#60a5fa" strokeWidth="3"/>)}
       {segments.map((s, i) => <polyline key={i} points={s} fill="none" stroke="#facc15" strokeWidth="3"/>)}
       <line x1={x(selectedIndex)} x2={x(selectedIndex)} y1="15" y2="205" stroke="#fff" strokeWidth="1.5"/>
       {selectedWind != null && Number.isFinite(selectedWind) && selectedWind >= 0 && <circle cx={x(selectedIndex)} cy={windY(selectedWind)} r="4" fill="#fff" stroke="#60a5fa" strokeWidth="2"/>}
       {selectedValue != null && <circle cx={x(selectedIndex)} cy={y(selectedValue)} r="4" fill="#fff" stroke="#eab308" strokeWidth="2"/>}
-      <text x={Math.min(currentX + 4, 465)} y="27" fill="#e5e7eb" fontSize="11">Now</text>
+      <text x={Math.min(currentX + 4, 465)} y="33" fill="#e5e7eb" fontSize="18">Now</text>
       {ticks.map(index => <line key={index} x1={x(index)} x2={x(index)} y1="15" y2="205" stroke="#9ca3af" opacity="0.2"/>)}
-      <text x="3" y="226" fill="#a5f3fc" fontSize="11">Vind</text>
+      <text x="3" y="226" fill="#a5f3fc" fontSize="18">Vind</text>
       {ticks.map(index => {
         const direction = windDirection[index]
         const speed = windSpeed[index]
@@ -191,17 +191,17 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
       })}
       {ticks.map((index, i) => <g key={index}>
         <line x1={x(index)} x2={x(index)} y1="205" y2="210" stroke="#9ca3af"/>
-        <text x={x(index)} y="252" textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'} fill="#e5e7eb" fontSize="11">{weekday(times[index]!).slice(0, 3)}</text>
-        <text x={x(index)} y="267" textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'} fill="#d1d5db" fontSize="10">{times[index]?.slice(11, 16)}</text>
+        <text x={x(index)} y="258" textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'} fill="#e5e7eb" fontSize="18">{weekday(times[index]!).slice(0, 3)}</text>
+        <text x={x(index)} y="282" textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'} fill="#d1d5db" fontSize="20">{times[index]?.slice(11, 16)}</text>
       </g>)}
-      <text x="4" y="15" fill="#f3f4f6" fontSize="16">{Math.round(max)}°</text><text x="4" y="205" fill="#f3f4f6" fontSize="16">{Math.round(min)}°</text>
+      <text x="4" y="19" fill="#f3f4f6" fontSize="20">{Math.round(max)}°</text><text x="4" y="205" fill="#f3f4f6" fontSize="20">{Math.round(min)}°</text>
     </svg>
 
-    <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
       <strong>Nedbør · <span style={{ color: selectedPrecip != null && selectedPrecip > 0 ? precipType(selectedValue).color : undefined }}>{selectedPrecip == null ? '–' : `${selectedPrecip.toFixed(1)} mm`}{selectedPrecip != null && selectedPrecip > 0 ? ` · ${precipType(selectedValue).label}` : ''}</span></strong>
       <span className="text-gray-300"><span className="text-sky-400">■</span> Regn <span className="text-orange-400">■</span> Sludd <span className="text-slate-100">■</span> Snø</span>
     </div>
-    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-indigo-200"><span>Snø siste {days === 7 ? '72 t' : '24 t'}: <strong className="text-slate-100">{snowSum(boundary - (days === 7 ? 72 : 24), boundary)}</strong></span><span>neste 24 t: <strong className="text-slate-100">{snowSum(boundary, boundary + 24)}</strong></span><span>Snødybde: <strong>{snowDepth == null ? '–' : `${snowDepth.toFixed(1)} cm`}</strong></span></div>
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-indigo-200"><span>Snø siste {days === 7 ? '72 t' : '24 t'}: <strong className="text-slate-100">{snowSum(boundary - (days === 7 ? 72 : 24), boundary)}</strong></span><span>neste 24 t: <strong className="text-slate-100">{snowSum(boundary, boundary + 24)}</strong></span><span>Snødybde: <strong>{snowDepth == null ? '–' : `${snowDepth.toFixed(1)} cm`}</strong></span></div>
     <div className="flex flex-wrap gap-2">
       <a href={`https://www.yr.no/nb/værvarsel/daglig-tabell/${latitude},${longitude}`} target={isMobile ? undefined : "_blank"} rel="noopener noreferrer" className="inline-flex rounded-lg border border-blue-500/40 bg-blue-500/15 px-4 py-2 font-semibold text-blue-300 hover:bg-blue-500/25">Yr ↗</a>
       <a href={`https://www.meteoblue.com/en/weather/week/${latitude.toFixed(4)}N${longitude.toFixed(4)}E`} target={isMobile ? undefined : "_blank"} rel="noopener noreferrer" className="inline-flex rounded-lg border border-blue-500/40 bg-blue-500/15 px-4 py-2 font-semibold text-blue-300 hover:bg-blue-500/25">Meteoblue ↗</a>
