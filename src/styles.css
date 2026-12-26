@@ -73,3 +73,21 @@ body,
 .maplibregl-canvas {
   outline: none;
 }
+
+.weather-modal-width { --modal-max-width: 100%; --modal-padding: 24px 12px; }
+.weather-modal-card { max-height: calc(100dvh - 16px); overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.weather-modal-card::-webkit-scrollbar { display: none; }
+.weather-chart { height: clamp(180px, 58vw, 280px); }
+
+@media (max-width: 480px) {
+  .weather-modal-container { --weather-side-margin: 4px; }
+  .weather-modal-width { --modal-padding: 24px 8px; }
+}
+
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .weather-modal-width { --modal-max-width: 1050px; --modal-padding: 12px; --modal-gap: 8px; }
+  .weather-chart { height: auto; }
+  .weather-modal-card > button:last-child { margin-top: 0; padding-block: 6px; }
+}
+
+

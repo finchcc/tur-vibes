@@ -3,6 +3,7 @@ import { usePointInfo } from '../lib/PointInfoContext'
 import { usePoi } from '../tools/poi/context'
 import { ModalShell } from './ui/ModalShell'
 import { TerrainViewModalContent } from './TerrainViewModal'
+import { WeatherView } from './WeatherView'
 import { PiMapPin, PiMountains, PiArrowLeft, PiCloud } from 'react-icons/pi'
 
 function formatCoord(value: number) {
@@ -19,6 +20,7 @@ export function PointInfoModal() {
   const { addPoi } = usePoi()
   const [saving, setSaving] = useState(false)
   const [showTerrainView, setShowTerrainView] = useState(false)
+  const [showWeather, setShowWeather] = useState(false)
   const [copiedCoords, setCopiedCoords] = useState(false)
 
   if (!point) return null
@@ -54,11 +56,17 @@ export function PointInfoModal() {
 
   return (
     <ModalShell
-      title={showTerrainView ? 'Terrain View' : 'Point info'}
-      subtitle={showTerrainView ? `${point.latitude.toFixed(4)}°N, ${point.longitude.toFixed(4)}°E` : placeName}
+      title={showWeather ? 'Weather' : showTerrainView ? 'Terrain View' : 'Point info'}
+      subtitle={showTerrainView ? `${point.latitude.toFixed(4)}°N, ${point.longitude.toFixed(4)}°E` : [placeName, info?.elevation != null ? `${Math.round(info.elevation)} moh.` : null].filter(Boolean).join(' · ') || null}
       onClose={handleClose}
+      wideOnDesktop={showWeather}
     >
-      {showTerrainView ? (
+      {showWeather ? (
+        <>
+          <WeatherView latitude={point.latitude} longitude={point.longitude} elevation={info?.elevation ?? null} />
+          <button onClick={() => setShowWeather(false)} className="w-full mt-3 rounded-lg bg-gray-600/15 p-3 text-sm">← Back</button>
+        </>
+      ) : showTerrainView ? (
         <>
           <TerrainViewModalContent point={point} />
           <button
@@ -115,10 +123,7 @@ export function PointInfoModal() {
             </button>
 
             <button
-              onClick={() => {
-                const weatherUrl = `https://www.yr.no/nb/værvarsel/daglig-tabell/${point.latitude},${point.longitude}`
-                window.open(weatherUrl, '_blank')
-              }}
+              onClick={() => setShowWeather(true)}
               className="flex items-center justify-center gap-2 flex-1 min-w-[120px] px-3.5 py-2.75 rounded-lg bg-blue-500/15 border border-blue-500/40 text-blue-300 text-sm font-semibold hover:bg-blue-500/25 transition-colors"
             >
               <PiCloud size={16} className="flex-shrink-0" />
