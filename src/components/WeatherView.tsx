@@ -192,7 +192,10 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
       {selectedValue != null && <circle cx={x(selectedIndex)} cy={y(selectedValue)} r="4" fill="#fff" stroke="#eab308" strokeWidth="2"/>}
       <text x={Math.min(currentX + 4, chartEnd - 125)} y="33" fill="#e5e7eb" fontSize="18">Now</text>
       {ticks.map(index => <line key={index} x1={x(index)} x2={x(index)} y1="15" y2="205" stroke="#9ca3af" opacity="0.2"/>)}
-      <text x="3" y="226" fill="#a5f3fc" fontSize="18">Vind</text>
+      {selected != null && <g pointerEvents="none">
+        <rect x={Math.max(42, Math.min(chartEnd - 70, x(selectedIndex) - 35))} y="179" width="70" height="26" rx="5" fill="#111827" stroke="#9ca3af"/>
+        <text x={Math.max(77, Math.min(chartEnd - 35, x(selectedIndex)))} y="198" textAnchor="middle" fill="#fff" fontSize="18">{selectedTime.slice(11, 16)}</text>
+      </g>}
       {ticks.map(index => {
         const direction = windDirection[index]
         const speed = windSpeed[index]
