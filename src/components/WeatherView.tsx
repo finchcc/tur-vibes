@@ -96,7 +96,6 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   if (!valid.length) return <p className="text-sm">No temperature data available for this point.</p>
   const past = values.slice(0, split - start)
   const warmHours = past.filter(v => v != null && v > 0).length
-  const warmDays = new Set(times.slice(0, split - start).filter((_, i) => past[i] != null && past[i]! > 0).map(t => t.slice(0, 10))).size
   const min = Math.min(0, ...valid) - 1
   const max = Math.max(1, Math.max(...valid) + 1, -min * 0.6)
   const x = (i: number) => 42 + i * 536 / Math.max(1, values.length - 1)
@@ -149,7 +148,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
     {controls}
     {forecastDays === 7 && end - split < 7 * 24 && <p className="text-sm text-amber-300">Fullt 7-døgnsvarsel er ikke tilgjengelig akkurat nå.</p>}
     {forecastDays === 7 && end - split >= 7 * 24 && <p className="text-sm text-gray-400">Langtidsvarsel supplerer MET Nordic med andre modeller.</p>}
-    <p><strong>{warmDays} calendar days</strong> with temperatures above 0°C · <strong>{warmHours} hours</strong> above 0°C in the last {days} days.</p>
+    <p><strong>{warmHours} timer</strong> over 0 °C siste {days} døgn</p>
     <div className="rounded-lg bg-gray-700/50 px-3 py-2" aria-live="polite">
       <span className="mr-2 text-yellow-400">━</span><strong>{selectedValue == null ? '–' : `${selectedValue.toFixed(1)} °C`}</strong>
       <span className="ml-3 text-gray-200">{weekday(selectedTime)} · {selectedTime.slice(11, 16)}</span>
