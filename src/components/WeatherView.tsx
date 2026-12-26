@@ -180,11 +180,11 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
     {forecastDays === 7 && end - split >= 7 * 24 && <p className="text-sm text-gray-400">Langtidsvarsel supplerer MET Nordic med andre modeller.</p>}
     <p><strong>{warmHours} timer</strong> over 0 °C siste {days} døgn</p>
     <div className="rounded-lg bg-gray-700/50 px-3 py-2" aria-live="polite">
-      <span className="text-gray-200 capitalize">{weekday(selectedTime)} - {selectedTime.slice(11, 16)}</span>
-      <span className="ml-3 mr-2 text-yellow-400">━</span><strong>{selectedValue == null ? '–' : `${selectedValue.toFixed(1)} °C`}</strong>
-      <span className="ml-3 inline-flex items-center gap-1 text-cyan-200" title="Pilen viser retningen vinden blåser mot">
+      <span className="text-white capitalize">{weekday(selectedTime)} - {selectedTime.slice(11, 16)}</span>
+      <span className="ml-3 mr-2 text-yellow-400">━</span><span>{selectedValue == null ? '–' : `${selectedValue.toFixed(1)} °C`}</span>
+      <span className="ml-3 inline-flex items-center gap-1 text-white" title="Pilen viser retningen vinden blåser mot">
         <span aria-hidden="true" className="text-blue-400">━</span>
-        {selectedDirection != null && Number.isFinite(selectedDirection) && selectedWind != null && selectedWind > 0 && <span aria-hidden="true" className="inline-block text-lg leading-none" style={{ transform: `rotate(${selectedDirection + 180}deg)` }}>↑</span>}
+        {selectedDirection != null && Number.isFinite(selectedDirection) && selectedWind != null && selectedWind > 0 && <span aria-hidden="true" className="inline-block leading-none" style={{ transform: `rotate(${selectedDirection + 180}deg)` }}>↑</span>}
 <span title="Tallet i parentes er sterkeste vindkast siste time">Vind {selectedWind == null ? '–' : selectedWind.toFixed(1)} ({selectedGust == null || !Number.isFinite(selectedGust) ? '–' : selectedGust.toFixed(1)}) m/s</span>
       </span>
     </div>
