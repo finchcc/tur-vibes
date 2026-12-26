@@ -169,6 +169,10 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   }
   const tickCount = Math.min(wideGraph ? 12 : 6, times.length)
   const ticks = Array.from({ length: tickCount }, (_, i) => Math.round(i * (times.length - 1) / Math.max(1, tickCount - 1)))
+  const windTicks = ticks.flatMap((index, i) => {
+    const next = ticks[i + 1]
+    return next != null && next - index > 1 ? [index, Math.round((index + next) / 2)] : [index]
+  })
   function selectAt(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
     const svgX = (event.clientX - rect.left) * chartWidth / rect.width
@@ -221,7 +225,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
         <rect x={Math.max(42, Math.min(chartEnd - 70, x(selectedIndex) - 35))} y="179" width="70" height="26" rx="5" fill="#111827" stroke="#9ca3af"/>
         <text x={Math.max(77, Math.min(chartEnd - 35, x(selectedIndex)))} y="198" textAnchor="middle" fill="#fff" fontSize="18">{selectedTime.slice(11, 16)}</text>
       </g>}
-      {ticks.map(index => {
+      {windTicks.map(index => {
         const direction = windDirection[index]
         const speed = windSpeed[index]
         return direction != null && Number.isFinite(direction) && speed != null && speed > 0 ? <g key={index} transform={`translate(${x(index)} 222) rotate(${direction + 180})`}><path d="M 0 7 L 0 -7 M -4 -3 L 0 -7 L 4 -3" stroke="#a5f3fc" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></g> : null
