@@ -169,9 +169,11 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   }
   const tickCount = Math.min(wideGraph ? 12 : 6, times.length)
   const ticks = Array.from({ length: tickCount }, (_, i) => Math.round(i * (times.length - 1) / Math.max(1, tickCount - 1)))
-  const windTicks = ticks.flatMap((index, i) => {
+  const windTicks: number[] = []
+  ticks.forEach((index, i) => {
+    windTicks.push(index)
     const next = ticks[i + 1]
-    return next != null && next - index > 1 ? [index, Math.round((index + next) / 2)] : [index]
+    if (next != null && next - index > 1) windTicks.push(Math.round((index + next) / 2))
   })
   function selectAt(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
