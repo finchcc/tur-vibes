@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { fetchSnowDepth } from '../lib/snow'
 
-type Data = { hourly: { time: string[]; temperature_2m: (number | null)[]; precipitation: (number | null)[]; wind_speed_10m: (number | null)[]; wind_direction_10m: (number | null)[] } }
+type Data = { hourly: { time: string[]; temperature_2m: (number | null)[]; precipitation: (number | null)[]; wind_speed_10m: (number | null)[]; wind_gusts_10m: (number | null)[]; wind_direction_10m: (number | null)[] } }
 const cache = new Map<string, { data: Data; at: number }>()
 
 function weekday(time: string) {
@@ -28,8 +28,8 @@ async function loadForecast(params: URLSearchParams, forecastDays: number, signa
   if (!extended) return nordic
   const now = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(' ', 'T')
   const nordicIndex = new Map(nordic.hourly.time.map((time, i) => [time, i]))
-  const fields = ['temperature_2m', 'precipitation', 'wind_speed_10m', 'wind_direction_10m'] as const
-  const hourly: Data['hourly'] = { time: extended.hourly.time, temperature_2m: [], precipitation: [], wind_speed_10m: [], wind_direction_10m: [] }
+  const fields = ['temperature_2m', 'precipitation', 'wind_speed_10m', 'wind_gusts_10m', 'wind_direction_10m'] as const
+  const hourly: Data['hourly'] = { time: extended.hourly.time, temperature_2m: [], precipitation: [], wind_speed_10m: [], wind_gusts_10m: [], wind_direction_10m: [] }
   for (const field of fields) {
     hourly[field] = extended.hourly.time.map((time, i) => {
       const index = nordicIndex.get(time)
@@ -57,7 +57,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   }, [])
   useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams({ latitude: String(latitude), longitude: String(longitude), models: 'metno_nordic', hourly: 'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m', wind_speed_unit: 'ms', past_days: '7', forecast_days: '3', timezone: 'Europe/Oslo' })
+    const params = new URLSearchParams({ latitude: String(latitude), longitude: String(longitude), models: 'metno_nordic', hourly: 'temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m', wind_speed_unit: 'ms', past_days: '7', forecast_days: '3', timezone: 'Europe/Oslo' })
     if (elevation != null && Number.isFinite(elevation)) params.set('elevation', String(Math.round(elevation)))
     const key = params.toString() + `&display_forecast=${forecastDays}`
     setData(null); setError(''); setSelected(null)
@@ -81,7 +81,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   const controls = <div className="flex flex-wrap items-center gap-2 text-base">
     <span className="text-gray-400">Mode:</span>
     {[
-      { label: 'Simple (3–3)', history: 3, forecast: 3 },
+      { label: 'Short (3–3)', history: 3, forecast: 3 },
       { label: 'Balanced (7–3)', history: 7, forecast: 3 },
       { label: 'Full (7–7)', history: 7, forecast: 7 },
     ].map(mode => <button key={mode.label} onClick={() => { setDays(mode.history); setForecastDays(mode.forecast); setSelected(null) }} aria-pressed={days === mode.history && forecastDays === mode.forecast} className={`rounded px-3 py-1 ${days === mode.history && forecastDays === mode.forecast ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-200'}`}>{mode.label}</button>)}
@@ -139,6 +139,8 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   const windSpeed = data.hourly.wind_speed_10m?.slice(start, end) ?? []
   const windDirection = data.hourly.wind_direction_10m?.slice(start, end) ?? []
   const selectedWind = atSelectedHour(windSpeed)
+  // Gusts are the maximum over the preceding hour, not an instantaneous value.
+  const selectedGust = data.hourly.wind_gusts_10m?.[start + Math.ceil(selectedIndex)]
   const selectedDirection = atSelectedHour(windDirection, true)
   const validWind = windSpeed.filter((v): v is number => v != null && Number.isFinite(v) && v >= 0)
   const averageWind = validWind.length ? validWind.reduce((sum, speed) => sum + speed, 0) / validWind.length : null
@@ -179,12 +181,12 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
     <p><strong>{warmHours} timer</strong> over 0 °C siste {days} døgn</p>
     <div className="rounded-lg bg-gray-700/50 px-3 py-2" aria-live="polite">
       <span className="mr-2 text-yellow-400">━</span><strong>{selectedValue == null ? '–' : `${selectedValue.toFixed(1)} °C`}</strong>
-      <span className="ml-3 text-gray-200">{weekday(selectedTime)} · {selectedTime.slice(11, 16)}</span>
       <span className="ml-3 inline-flex items-center gap-1 text-cyan-200" title="Pilen viser retningen vinden blåser mot">
         <span aria-hidden="true" className="text-blue-400">━</span>
         {selectedDirection != null && Number.isFinite(selectedDirection) && selectedWind != null && selectedWind > 0 && <span aria-hidden="true" className="inline-block text-lg leading-none" style={{ transform: `rotate(${selectedDirection + 180}deg)` }}>↑</span>}
-<span>Vind {selectedWind == null ? '–' : `${selectedWind.toFixed(1)} m/s`}</span>
+<span title="Tallet i parentes er sterkeste vindkast siste time">Vind {selectedWind == null ? '–' : selectedWind.toFixed(1)} ({selectedGust == null || !Number.isFinite(selectedGust) ? '–' : selectedGust.toFixed(1)}) m/s</span>
       </span>
+      <span className="ml-3 text-gray-200">{weekday(selectedTime)} · {selectedTime.slice(11, 16)}</span>
     </div>
     <svg viewBox={`0 0 ${chartWidth} 305`} preserveAspectRatio="none" className="weather-chart w-full touch-none select-none" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={maxStep} aria-valuenow={selectedStep} aria-valuetext={`${selectedTime.replace('T', ' ')}: ${selectedValue == null ? 'no data' : `${selectedValue} degrees`}`} aria-label={`Temperatur, nedbør og vind per time. Vindpilene peker i retningen vinden blåser. Dra for å velge tidspunkt.`}
       onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setSelected(Math.max(0, Math.min(maxStep, selectedStep + (event.key === 'ArrowLeft' ? -1 : 1)))) } }}
