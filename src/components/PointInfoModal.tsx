@@ -59,6 +59,7 @@ export function PointInfoModal() {
       title={showWeather ? 'Weather' : showTerrainView ? 'Terrain View' : 'Point info'}
       subtitle={showTerrainView ? `${point.latitude.toFixed(4)}°N, ${point.longitude.toFixed(4)}°E` : [placeName, info?.elevation != null ? `${Math.round(info.elevation)} moh.` : null].filter(Boolean).join(' · ') || null}
       onClose={handleClose}
+      wideOnDesktop={showWeather}
     >
       {showWeather ? (
         <>

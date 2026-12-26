@@ -17,6 +17,7 @@ export interface ModalShellProps {
   scrollable?: boolean
   zIndex?: number
   margin?: boolean
+  wideOnDesktop?: boolean
   /** Position of the modal: "top" or "bottom" (default: "bottom") */
   position?: 'top' | 'bottom'
 }
@@ -32,10 +33,12 @@ export function ModalShell({
   scrollable = false,
   zIndex = 90,
   position = 'bottom',
+  wideOnDesktop = false,
 }: ModalShellProps) {
   const card = (
     <div
       role="dialog"
+      className={wideOnDesktop ? 'weather-modal-card' : undefined}
       aria-modal="true"
       aria-label={ariaLabel ?? title}
       style={{
@@ -43,11 +46,11 @@ export function ModalShell({
         background: 'rgba(17, 24, 39, 0.96)',
         color: '#fff',
         borderRadius: '16px 16px 48px 48px',
-        padding: 24,
+        padding: 'var(--modal-padding, 24px)',
         boxShadow: '0 12px 30px rgba(0,0,0,0.4)',
         display: 'flex',
         flexDirection: 'column',
-        gap: 12,
+        gap: 'var(--modal-gap, 12px)',
         ...(scrollable ? { maxHeight: '70vh', overflowY: 'auto' } : {}),
       }}
       onClick={backdrop ? (e) => e.stopPropagation() : undefined}
@@ -158,7 +161,7 @@ export function ModalShell({
         pointerEvents: 'none',
       }}
     >
-      <div style={{ width: '100%', maxWidth: 420, pointerEvents: 'auto' }}>{card}</div>
+      <div className={wideOnDesktop ? 'weather-modal-width' : undefined} style={{ width: '100%', maxWidth: 'var(--modal-max-width, 420px)', pointerEvents: 'auto' }}>{card}</div>
     </div>
   )
 }

@@ -73,3 +73,12 @@ body,
 .maplibregl-canvas {
   outline: none;
 }
+
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .weather-modal-width { --modal-max-width: 1050px; --modal-padding: 12px; --modal-gap: 8px; }
+  .weather-modal-card { max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+  .weather-modal-card::-webkit-scrollbar { display: none; }
+  .weather-modal-card > button:last-child { margin-top: 0; padding-block: 6px; }
+}
+
+

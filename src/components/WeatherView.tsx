@@ -44,10 +44,17 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   const isMobile = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
+  const [wideGraph, setWideGraph] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches)
   const [days, setDays] = useState(3)
   const [forecastDays, setForecastDays] = useState(3)
   const [selected, setSelected] = useState<number | null>(null)
   const [snowDepth, setSnowDepth] = useState<number | null>(null)
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)')
+    const update = () => setWideGraph(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   useEffect(() => {
     const controller = new AbortController()
     const params = new URLSearchParams({ latitude: String(latitude), longitude: String(longitude), models: 'metno_nordic', hourly: 'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m', wind_speed_unit: 'ms', past_days: '7', forecast_days: '3', timezone: 'Europe/Oslo' })
@@ -98,7 +105,10 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   const warmHours = past.filter(v => v != null && v > 0).length
   const min = Math.min(0, ...valid) - 1
   const max = Math.max(1, Math.max(...valid) + 1, -min * 0.6)
-  const x = (i: number) => 42 + i * 536 / Math.max(1, values.length - 1)
+  const chartWidth = wideGraph ? 1050 : 590
+  const chartEnd = chartWidth - 12
+  const chartSpan = chartEnd - 42
+  const x = (i: number) => 42 + i * chartSpan / Math.max(1, values.length - 1)
   const y = (v: number) => 15 + (max - v) * 190 / (max - min)
   const precipBase = y(0)
   const precipHeight = precipBase - 15
@@ -137,12 +147,12 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
     }
     return sum.toFixed(1) + ' mm'
   }
-  const tickCount = Math.min(6, times.length)
+  const tickCount = Math.min(wideGraph ? 12 : 6, times.length)
   const ticks = Array.from({ length: tickCount }, (_, i) => Math.round(i * (times.length - 1) / Math.max(1, tickCount - 1)))
   function selectAt(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
-    const svgX = (event.clientX - rect.left) * 590 / rect.width
-    setSelected(Math.max(0, Math.min(values.length - 1, Math.round((svgX - 42) / 536 * (values.length - 1)))))
+    const svgX = (event.clientX - rect.left) * chartWidth / rect.width
+    setSelected(Math.max(0, Math.min(values.length - 1, Math.round((svgX - 42) / chartSpan * (values.length - 1)))))
   }
   return <div className="space-y-3 text-base">
     {controls}
@@ -158,29 +168,29 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
 <span>Vind {selectedWind == null ? '–' : `${selectedWind.toFixed(1)} m/s`}</span>
       </span>
     </div>
-    <svg viewBox="0 0 590 305" className="w-full touch-none select-none" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={values.length - 1} aria-valuenow={selectedIndex} aria-valuetext={`${selectedTime.replace('T', ' ')}: ${selectedValue == null ? 'no data' : `${selectedValue} degrees`}`} aria-label={`Temperatur, nedbør og vind per time. Vindpilene peker i retningen vinden blåser. Dra for å velge tidspunkt.`}
+    <svg viewBox={`0 0 ${chartWidth} 305`} className="w-full touch-none select-none" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={values.length - 1} aria-valuenow={selectedIndex} aria-valuetext={`${selectedTime.replace('T', ' ')}: ${selectedValue == null ? 'no data' : `${selectedValue} degrees`}`} aria-label={`Temperatur, nedbør og vind per time. Vindpilene peker i retningen vinden blåser. Dra for å velge tidspunkt.`}
       onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setSelected(Math.max(0, Math.min(values.length - 1, selectedIndex + (event.key === 'ArrowLeft' ? -1 : 1)))) } }}
       onPointerUp={() => setSelected(null)}
       onPointerCancel={() => setSelected(null)}
       onLostPointerCapture={() => setSelected(null)}
       onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); selectAt(event) }}
       onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) selectAt(event) }}>
-      {precipitation.map((amount, i) => amount != null && amount > 0 && Number.isFinite(amount) ? <rect key={i} x={x(i) - Math.max(1, 536 / values.length / 2)} y={precipBase - amount / precipMax * precipHeight} width={Math.max(2, 536 / values.length)} height={amount / precipMax * precipHeight} fill={precipType(values[i]).color} opacity="0.7"/> : null)}
-      <line x1="578" x2="578" y1="15" y2="205" stroke="#6b7280" opacity="0.7"/>
-      <text x="505" textAnchor="end" y="18" fill="#d1d5db" fontSize="18">Nedbør</text>
-      <text x="505" textAnchor="end" y="39" fill="#f3f4f6" fontSize="20">{precipMax.toFixed(1)}<tspan fontSize="16"> mm</tspan></text>
-      <text x="505" textAnchor="end" y={precipBase - 3} fill="#f3f4f6" fontSize="20">0</text>
-      <text x="575" textAnchor="end" y="12" fill="#93c5fd" fontSize="18">Vind</text>
-      <text x="575" textAnchor="end" y="29" fill="#60a5fa" fontSize="20">{windMax}<tspan fontSize="16"> m/s</tspan></text>
-      <text x="575" textAnchor="end" y="205" fill="#60a5fa" fontSize="20">0</text>
-      <line x1="42" x2="578" y1={y(0)} y2={y(0)} stroke="#9ca3af" strokeDasharray="4 4"/><text x="4" y={y(0) + 4} fill="#f3f4f6" fontSize="20">0°C</text>
+      {precipitation.map((amount, i) => amount != null && amount > 0 && Number.isFinite(amount) ? <rect key={i} x={x(i) - Math.max(1, chartSpan / values.length / 2)} y={precipBase - amount / precipMax * precipHeight} width={Math.max(2, chartSpan / values.length)} height={amount / precipMax * precipHeight} fill={precipType(values[i]).color} opacity="0.7"/> : null)}
+      <line x1={chartEnd} x2={chartEnd} y1="15" y2="205" stroke="#6b7280" opacity="0.7"/>
+      <text x={chartEnd - 73} textAnchor="end" y="18" fill="#d1d5db" fontSize="18">Nedbør</text>
+      <text x={chartEnd - 73} textAnchor="end" y="39" fill="#f3f4f6" fontSize="20">{precipMax.toFixed(1)}<tspan fontSize="16"> mm</tspan></text>
+      <text x={chartEnd - 73} textAnchor="end" y={precipBase - 3} fill="#f3f4f6" fontSize="20">0</text>
+      <text x={chartEnd - 3} textAnchor="end" y="12" fill="#93c5fd" fontSize="18">Vind</text>
+      <text x={chartEnd - 3} textAnchor="end" y="29" fill="#60a5fa" fontSize="20">{windMax}<tspan fontSize="16"> m/s</tspan></text>
+      <text x={chartEnd - 3} textAnchor="end" y="205" fill="#60a5fa" fontSize="20">0</text>
+      <line x1="42" x2={chartEnd} y1={y(0)} y2={y(0)} stroke="#9ca3af" strokeDasharray="4 4"/><text x="4" y={y(0) + 4} fill="#f3f4f6" fontSize="20">0°C</text>
       <line x1={currentX} x2={currentX} y1="15" y2="205" stroke="#9ca3af" strokeDasharray="3 3"/>
       {windSegments.map((points, i) => <polyline key={i} points={points} fill="none" stroke="#60a5fa" strokeWidth="3"/>)}
       {segments.map((s, i) => <polyline key={i} points={s} fill="none" stroke="#facc15" strokeWidth="3"/>)}
       <line x1={x(selectedIndex)} x2={x(selectedIndex)} y1="15" y2="205" stroke="#fff" strokeWidth="1.5"/>
       {selectedWind != null && Number.isFinite(selectedWind) && selectedWind >= 0 && <circle cx={x(selectedIndex)} cy={windY(selectedWind)} r="4" fill="#fff" stroke="#60a5fa" strokeWidth="2"/>}
       {selectedValue != null && <circle cx={x(selectedIndex)} cy={y(selectedValue)} r="4" fill="#fff" stroke="#eab308" strokeWidth="2"/>}
-      <text x={Math.min(currentX + 4, 465)} y="33" fill="#e5e7eb" fontSize="18">Now</text>
+      <text x={Math.min(currentX + 4, chartEnd - 125)} y="33" fill="#e5e7eb" fontSize="18">Now</text>
       {ticks.map(index => <line key={index} x1={x(index)} x2={x(index)} y1="15" y2="205" stroke="#9ca3af" opacity="0.2"/>)}
       <text x="3" y="226" fill="#a5f3fc" fontSize="18">Vind</text>
       {ticks.map(index => {
