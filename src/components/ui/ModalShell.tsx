@@ -149,6 +149,7 @@ export function ModalShell({
 
   return (
     <div
+      className={wideOnDesktop ? 'weather-modal-container' : undefined}
       style={{
         position: 'fixed',
         left: 0,
@@ -156,7 +157,7 @@ export function ModalShell({
         bottom: 0,
         display: 'flex',
         justifyContent: 'center',
-        padding: 8,
+        padding: wideOnDesktop ? '8px var(--weather-side-margin, 8px)' : 8,
         zIndex,
         pointerEvents: 'none',
       }}

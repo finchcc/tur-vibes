@@ -186,7 +186,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
 <span>Vind {selectedWind == null ? '–' : `${selectedWind.toFixed(1)} m/s`}</span>
       </span>
     </div>
-    <svg viewBox={`0 0 ${chartWidth} 305`} className="w-full touch-none select-none" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={maxStep} aria-valuenow={selectedStep} aria-valuetext={`${selectedTime.replace('T', ' ')}: ${selectedValue == null ? 'no data' : `${selectedValue} degrees`}`} aria-label={`Temperatur, nedbør og vind per time. Vindpilene peker i retningen vinden blåser. Dra for å velge tidspunkt.`}
+    <svg viewBox={`0 0 ${chartWidth} 305`} preserveAspectRatio="none" className="weather-chart w-full touch-none select-none" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={maxStep} aria-valuenow={selectedStep} aria-valuetext={`${selectedTime.replace('T', ' ')}: ${selectedValue == null ? 'no data' : `${selectedValue} degrees`}`} aria-label={`Temperatur, nedbør og vind per time. Vindpilene peker i retningen vinden blåser. Dra for å velge tidspunkt.`}
       onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setSelected(Math.max(0, Math.min(maxStep, selectedStep + (event.key === 'ArrowLeft' ? -1 : 1)))) } }}
       onPointerUp={() => setSelected(null)}
       onPointerCancel={() => setSelected(null)}
