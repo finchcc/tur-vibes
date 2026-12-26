@@ -152,8 +152,8 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
   function precipType(temp: number | null | undefined) {
     if (temp == null || !Number.isFinite(temp)) return { label: 'Ukjent type', color: '#9ca3af' }
     if (temp < -1) return { label: 'Snø', color: '#f1f5f9' }
-    if (temp <= 1) return { label: 'Sludd', color: '#fb923c' }
-    return { label: 'Regn', color: '#38bdf8' }
+    if (temp <= 1) return { label: 'Sludd', color: '#38bdf8' }
+    return { label: 'Regn', color: '#fb923c' }
   }
   const precipMax = Math.max(1, ...precipitation.filter((v): v is number => v != null && Number.isFinite(v)))
   const boundary = split - start
@@ -242,7 +242,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
 
     <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
       <strong>Nedbør · <span style={{ color: selectedPrecip != null && selectedPrecip > 0 ? precipType(selectedValue).color : undefined }}>{selectedPrecip == null ? '–' : `${selectedPrecip.toFixed(1)} mm`}</span></strong>
-      <span className="text-gray-300"><span className="text-sky-400">■</span> Regn <span className="text-orange-400">■</span> Sludd <span className="text-slate-100">■</span> Snø</span>
+      <span className="text-gray-300"><span className="text-orange-400">■</span> Regn <span className="text-sky-400">■</span> Sludd <span className="text-slate-100">■</span> Snø</span>
     </div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-indigo-200"><span>Snø siste {days === 7 ? '72 t' : '24 t'}: <strong className="text-slate-100">{snowSum(boundary - (days === 7 ? 72 : 24), boundary)}</strong></span><span>neste {forecastDays === 7 ? 72 : 24} t: <strong className="text-slate-100">{snowSum(boundary, boundary + (forecastDays === 7 ? 72 : 24))}</strong></span><span>Snødybde: <strong>{snowDepth == null ? '–' : `${snowDepth.toFixed(1)} cm`}</strong></span></div>
     <div className="flex flex-wrap gap-2">
