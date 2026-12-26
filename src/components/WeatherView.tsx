@@ -201,7 +201,7 @@ export function WeatherView({ latitude, longitude, elevation }: { latitude: numb
       <text x={chartEnd - 3} textAnchor="end" y="12" fill="#93c5fd" fontSize="18">Vind</text>
       <text x={chartEnd - 3} textAnchor="end" y="29" fill="#60a5fa" fontSize="20">{windMax}<tspan fontSize="16"> m/s</tspan></text>
       <text x={chartEnd - 3} textAnchor="end" y="205" fill="#60a5fa" fontSize="20">0</text>
-      <line x1="42" x2={chartEnd} y1={y(0)} y2={y(0)} stroke="#9ca3af" strokeDasharray="4 4"/><text x="4" y={y(0) + 4} fill="#f3f4f6" fontSize="20">0°C</text>
+      <line x1="42" x2={chartEnd} y1={y(0)} y2={y(0)} stroke="#facc15" strokeDasharray="4 4"/><text x="4" y={y(0) + 4} fill="#f3f4f6" fontSize="20">0°C</text>
       <line x1={currentX} x2={currentX} y1="15" y2="205" stroke="#9ca3af" strokeDasharray="3 3"/>
       {averageWind != null && <line x1="42" x2={chartEnd} y1={windY(averageWind)} y2={windY(averageWind)} stroke="#93c5fd" strokeWidth="1.5" strokeDasharray="7 5" opacity="0.9"/>}
       {windSegments.map((points, i) => <polyline key={i} points={points} fill="none" stroke="#60a5fa" strokeWidth="3"/>)}
