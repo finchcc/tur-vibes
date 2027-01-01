@@ -3,6 +3,7 @@ import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import tailwindcss from '@tailwindcss/vite'
 import { execSync } from 'child_process'
+import { whereToGoCatalogPlugin } from './scripts/where-to-go-catalog'
 
 const COLORS: Record<string, string> = {
   log: '\x1b[37m',
@@ -100,6 +101,7 @@ export default defineConfig({
     tailwindcss(),
     react(),
     remoteLogPlugin(),
+    whereToGoCatalogPlugin(),
     buildInfoPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -147,6 +149,7 @@ export default defineConfig({
   ],
   server: {
     host: true,
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/private-friflyt/**'] },
     allowedHosts: ['mildly-epic-eel.ngrok-free.app', '.shares.zrok.io'],
   },
   preview: {

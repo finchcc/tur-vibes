@@ -22,14 +22,52 @@ function toUtm33({ latitude, longitude }: LatLng) {
   }
 }
 
-export async function fetchSnowDepth(point: LatLng, signal: AbortSignal): Promise<number | null> {
+const osloDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit' })
+
+type SnowGrid = {
+  ErrorMessage: string | null
+  MapGridValue: (number | null)[] | null
+  NoDataValue: number
+  Unit: string
+  TimeResolution?: number
+}
+
+export type SnowDepthForecast = {
+  today: number | null
+  atStart: number | null
+}
+
+async function fetchSnowGrid(point: LatLng, startDateTime: string, endDateTime: string, signal: AbortSignal) {
   if (point.latitude < 57 || point.latitude > 72 || point.longitude < 3 || point.longitude > 32) return null
-  const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' })
-  const request = { ...toUtm33(point), id: 'sd', startDateTime: date, endDateTime: date }
+  const request = { ...toUtm33(point), id: 'sd', startDateTime, endDateTime }
   const url = 'https://services.xgeo.no/seNorgeMapAppServices/Services/UIService.svc/GetMapGridInfo?request=' + encodeURIComponent(JSON.stringify(request))
   const response = await fetch(url, { signal })
   if (!response.ok) throw new Error('Snow depth request failed')
-  const data = await response.json() as { ErrorMessage: string | null; MapGridValue: number[] | null; NoDataValue: number; Unit: string }
-  const value = data.MapGridValue?.[0]
-  return !data.ErrorMessage && data.Unit === 'cm' && typeof value === 'number' && Number.isFinite(value) && value >= 0 && value !== data.NoDataValue ? value : null
+  const data = await response.json() as SnowGrid
+  if (data.ErrorMessage || data.Unit !== 'cm' || !Array.isArray(data.MapGridValue)) return null
+  return {
+    values: data.MapGridValue.map(value =>
+      typeof value === 'number' && Number.isFinite(value) && value >= 0 && value !== data.NoDataValue ? value : null,
+    ),
+    resolution: data.TimeResolution,
+  }
+}
+
+export async function fetchSnowDepth(point: LatLng, signal: AbortSignal): Promise<number | null> {
+  const date = osloDate.format(new Date())
+  const grid = await fetchSnowGrid(point, date, date, signal)
+  return grid?.values[0] ?? null
+}
+
+export async function fetchSnowDepthForecast(point: LatLng, now: Date, start: Date, signal: AbortSignal): Promise<SnowDepthForecast | null> {
+  const today = osloDate.format(now)
+  const target = osloDate.format(start)
+  const offset = (Date.parse(target) - Date.parse(today)) / 86400000
+  const grid = await fetchSnowGrid(point, today, target, signal)
+  if (!grid || (grid.resolution != null && grid.resolution !== 1440)) return null
+
+  return {
+    today: grid.values[0] ?? null,
+    atStart: grid.values.length === offset + 1 ? grid.values[offset] ?? null : null,
+  }
 }

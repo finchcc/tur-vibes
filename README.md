@@ -137,3 +137,17 @@ Works on all modern browsers that support:
 ## License
 
 See LICENSE file for details.
+
+## Where to go
+
+Åpne **Tools → Where to go**. Velg landsdeler, Friflyt-seksjoner eller enkeltområder, og søk for nå, om 3 dager eller om 7 dager.
+
+Legg de lokale Friflyt-filene i `private-friflyt/ski-routes.geojson` og `private-friflyt/mapdata.json` i prosjektroten. GeoJSON-filen gir rutegeometriene. Indeksen gir Friflyts korte turbeskrivelser og er valgfri. Lokal Vite dev og preview leverer avledet katalog på localhost. Et publisert statisk bygg trenger en autorisert katalogtjeneste som leverer samme JSON-format via `VITE_WHERE_TO_GO_CATALOG_URL`. Bruk helst en tilgangsstyrt URL på samme domene.
+
+Verktøyet rangerer kartlagte områder på beregnet snødekke, nysnø, vind, nedbør, temperatur, frysegrense og dagslys. Inntil åtte områder med best førescore vises i rekkefølge etter kjøretid til et navngitt sted i området. Nærvarselet prioriterer MET Nordic. Open-Meteos modellvalg dekker resten av perioden, og GFS supplerer ved manglende data. Snødybde i dag fra seNorge vises separat. Statens vegvesen beregner reisetid langs veinettet, og kjøretider uten rutesvar vises som ukjente.
+
+Værpunktene velges langs kartlagte ruter med terrenghøyder fra Kartverket. Førescoren bruker hovedpunktet med mål på 550 moh. Kortet sammenligner seNorges døgnverdier for snødybde i dag og på ankomstdagen med et høyere rutepunkt i intervallet 800–1200 moh. når det finnes. Høydeknappene bytter værgraf mellom punktene. Nedbør summeres for hele timer i de to døgnene før oppstart og tre døgn fra ankomst. Mulig sludd vises når modellen angir blandet nedbør, eller når timen inneholder både snø og en beregnet flytende andel. Dette vises i mm vann uten å legge samme time til snø- og regnsummene.
+
+Føret vurderes i tre døgn fra oppstart. «Nå» bruker klokkeslettet når søket startes. Valg om 3 eller 7 dager bruker kl. 08.00 norsk tid. Grafen viser også de to foregående dagene. Kjøretiden brukes til sortering, og dagslys gjelder ankomstdagen. Vindkast vises i parentes etter vindstyrken, med GFS som sammenligning ved tydelig modellforskjell.
+
+Områdekortene viser tilgjengelige regionale faregrader fra Snøskredvarslingen i Norge for i dag og de to neste dagene. Varsom-knappen åpner varselet for regionen.

@@ -6,6 +6,7 @@ import { poiTool } from './poi'
 import { settingsTool } from './settings'
 import { bearingTool } from './bearing'
 import { tegnforklaringTool } from './tegnforklaring'
+import { whereToGoTool } from './where-to-go'
 
 /** Tools shown in the sidebar. The default tool is intentionally omitted. */
 export const tools: ToolDefinition[] = [
@@ -14,6 +15,7 @@ export const tools: ToolDefinition[] = [
   poiTool,
   offlineTool,
   tegnforklaringTool,
+  whereToGoTool,
   settingsTool,
 ]
 
