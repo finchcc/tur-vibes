@@ -20,7 +20,7 @@ yarn-error.*
 .env*.local
 
 # Local source data for Where to go
-/private-friflyt/
+#/private-friflyt/
 
 # typescript
 *.tsbuildinfo
