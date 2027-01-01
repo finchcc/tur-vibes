@@ -23,7 +23,7 @@ export function Sidebar({ isOpen, tools, activeToolId, onSelectTool, onClose }: 
 
       {/* Sidebar */}
       <aside
-        className={`absolute top-0 right-0 bottom-0 w-70 bg-white text-dark-900 shadow-2xl transition-transform duration-300 z-sidebar overflow-hidden flex flex-col pt-8 px-5 pb-5 ${
+        className={`absolute top-0 right-0 bottom-0 w-70 bg-white text-dark-900 shadow-2xl transition-transform duration-300 z-sidebar overflow-y-auto overflow-x-hidden flex flex-col pt-8 px-5 pb-5 ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -45,7 +45,7 @@ export function Sidebar({ isOpen, tools, activeToolId, onSelectTool, onClose }: 
             <button
               key={tool.id}
               onClick={() => onSelectTool(tool.id)}
-              className={`flex items-center gap-3 w-full rounded-secondary px-4 py-3.5 mb-3 text-left text-base font-bold transition-colors ${
+              className={`flex shrink-0 items-center gap-3 w-full rounded-secondary px-4 py-3.5 mb-3 text-left text-base font-bold transition-colors ${
                 isActive ? 'bg-accent text-white' : 'bg-gray-100 text-dark-900 hover:bg-gray-200'
               }`}
             >
