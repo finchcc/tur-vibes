@@ -119,7 +119,7 @@ export function WhereToGoOverlay() {
             </fieldset>
           ) : catalogError ? (
             <div className="wtg-catalog-error" role="status">
-              <p>Den lokale Friflyt-katalogen er utilgjengelig.</p>
+              <p>Kunne ikke laste skiturene. Sjekk forbindelsen og prøv igjen.</p>
               <button type="button" onClick={() => { setCatalogError(false); setAttempt(value => value + 1) }}>Last inn på nytt</button>
             </div>
           ) : <p role="status" className="wtg-meta">Laster Friflyt-områder …</p>}

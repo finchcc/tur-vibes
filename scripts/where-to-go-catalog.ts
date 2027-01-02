@@ -5,7 +5,7 @@ import type { Plugin } from 'vite'
 import type { Feature, LineString, MultiLineString, Position } from 'geojson'
 import { getDistanceMeters, samplePointsAlongPath } from '../src/lib/geo'
 import { sections } from '../src/tools/where-to-go/areas'
-import type { SkiArea } from '../src/tools/where-to-go/catalog'
+import { catalogSchema, type SkiArea } from '../src/tools/where-to-go/catalog'
 
 type Tour = SkiArea['tours'][number]
 type RouteProperties = {
@@ -156,35 +156,41 @@ function isLocalRequest(request: IncomingMessage) {
 export function whereToGoCatalogPlugin(): Plugin {
   let root: string
   let catalog: Promise<string> | undefined
+  let sharedCatalog: Promise<string> | undefined
+  let useExternalCatalog = false
+  const asset = 'ski-areas.json'
 
-  async function loadCatalog() {
+  async function loadCatalog(includeDescriptions: boolean) {
     const directory = resolve(root, 'private-friflyt')
     const [routes, mapIndex] = await Promise.all([
       readFile(resolve(directory, 'ski-routes.geojson'), 'utf8'),
-      readFile(resolve(directory, 'mapdata.json'), 'utf8').catch(error => {
+      !includeDescriptions ? '{}' : readFile(resolve(directory, 'mapdata.json'), 'utf8').catch(error => {
         if (error.code !== 'ENOENT') throw error
         return '{}'
       }),
     ])
     const collection = JSON.parse(routes.replace(/^\uFEFF/, '')) as { features: Route[] }
     const index = JSON.parse(mapIndex.replace(/^\uFEFF/, '')) as FriflytIndex
-    return JSON.stringify(buildSkiCatalog(collection.features, getDescriptions(index)))
+    return JSON.stringify(catalogSchema.parse(buildSkiCatalog(collection.features, getDescriptions(index))))
   }
 
-  async function serve(request: IncomingMessage, response: ServerResponse) {
+  async function serve(request: IncomingMessage, response: ServerResponse, shared = false) {
     response.setHeader('Cache-Control', 'no-store')
-    if (request.method !== 'GET' || !isLocalRequest(request)) {
+    if (request.method !== 'GET' || (!shared && !isLocalRequest(request))) {
       response.statusCode = 404
       response.end()
       return
     }
 
     try {
-      const body = await (catalog ??= loadCatalog())
+      const body = shared
+        ? await (sharedCatalog ??= loadCatalog(false))
+        : await (catalog ??= loadCatalog(true))
       response.setHeader('Content-Type', 'application/json; charset=utf-8')
       response.end(body)
     } catch (error) {
-      catalog = undefined
+      if (shared) sharedCatalog = undefined
+      else catalog = undefined
       response.statusCode = (error as { code?: string }).code === 'ENOENT' ? 404 : 500
       response.end()
     }
@@ -194,12 +200,25 @@ export function whereToGoCatalogPlugin(): Plugin {
     name: 'where-to-go-catalog',
     configResolved(config) {
       root = config.root
+      useExternalCatalog = Boolean(config.env.VITE_WHERE_TO_GO_CATALOG_URL)
+    },
+    async generateBundle() {
+      if (useExternalCatalog) return
+      try {
+        this.emitFile({ type: 'asset', fileName: asset, source: await loadCatalog(false) })
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        this.warn('Missing private-friflyt/ski-routes.geojson. Ski search will be unavailable.')
+      }
     },
     configureServer(server) {
-      server.middlewares.use('/api/where-to-go/catalog', serve)
+      if (!useExternalCatalog) {
+        server.middlewares.use('/' + asset, (req, res) => serve(req, res, true))
+      }
+      server.middlewares.use('/api/where-to-go/catalog', (req, res) => serve(req, res))
     },
     configurePreviewServer(server) {
-      server.middlewares.use('/api/where-to-go/catalog', serve)
+      server.middlewares.use('/api/where-to-go/catalog', (req, res) => serve(req, res))
     },
   }
 }

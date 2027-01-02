@@ -142,7 +142,11 @@ See LICENSE file for details.
 
 Åpne **Tools → Where to go**. Velg landsdeler, Friflyt-seksjoner eller enkeltområder, og søk for nå, om 3 dager eller om 7 dager.
 
-Legg de lokale Friflyt-filene i `private-friflyt/ski-routes.geojson` og `private-friflyt/mapdata.json` i prosjektroten. GeoJSON-filen gir rutegeometriene. Indeksen gir Friflyts korte turbeskrivelser og er valgfri. Lokal Vite dev og preview leverer avledet katalog på localhost. Et publisert statisk bygg trenger en autorisert katalogtjeneste som leverer samme JSON-format via `VITE_WHERE_TO_GO_CATALOG_URL`. Bruk helst en tilgangsstyrt URL på samme domene.
+Legg de lokale Friflyt-filene i `private-friflyt/ski-routes.geojson` og `private-friflyt/mapdata.json` i prosjektroten. GeoJSON-filen gir rutegeometriene. Indeksen gir Friflyts korte turbeskrivelser og er valgfri. På localhost i utviklingsmodus hentes katalogen med beskrivelser fra Vite.
+
+På mobil via nettverk eller tunnel, i preview og i statiske bygg bruker appen `ski-areas.json`. Vite lager denne filen fra rutefilen. Alle med tilgang til appen kan lese områdenavn, veipunkter, værpunkter, antall rutelinjer, turnavn og lenker. Råfilene og turbeskrivelsene følger ikke med i bygget. Bygg på nytt når rutene endres.
+
+Sett `VITE_WHERE_TO_GO_CATALOG_URL` før bygging for å bruke en egen tilgangsstyrt katalog i stedet. Da utelater Vite `ski-areas.json`.
 
 Verktøyet rangerer kartlagte områder på beregnet snødekke, nysnø, vind, nedbør, temperatur, frysegrense og dagslys. Inntil åtte områder med best førescore vises i rekkefølge etter kjøretid til et navngitt sted i området. Nærvarselet prioriterer MET Nordic. Open-Meteos modellvalg dekker resten av perioden, og GFS supplerer ved manglende data. Snødybde i dag fra seNorge vises separat. Statens vegvesen beregner reisetid langs veinettet, og kjøretider uten rutesvar vises som ukjente.
 
