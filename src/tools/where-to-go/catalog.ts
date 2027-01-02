@@ -28,7 +28,9 @@ export const catalogSchema = z.array(skiAreaSchema).min(1)
 export type SkiArea = z.infer<typeof skiAreaSchema>
 
 export async function fetchSkiCatalog(signal: AbortSignal): Promise<SkiArea[]> {
-  const url = import.meta.env.VITE_WHERE_TO_GO_CATALOG_URL || '/api/where-to-go/catalog'
+  const localDev = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  const url = import.meta.env.VITE_WHERE_TO_GO_CATALOG_URL ||
+    (localDev ? '/api/where-to-go/catalog' : import.meta.env.BASE_URL + 'ski-areas.json')
   const response = await fetch(url, { signal, cache: 'no-store' })
   if (!response.ok) throw new Error('Could not load the ski catalog')
   return catalogSchema.parse(await response.json())
